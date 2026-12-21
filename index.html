@@ -903,6 +903,15 @@
             <h3 id="surprise-heading" class="font-pacifico text-2xl sm:text-3xl text-[#ff826c] mb-4">
                 A Special Note For Mummy
             </h3>
+<audio id="gift-audio" src="birthday-song.mp3" loop preload="auto"></audio>
+<button
+    id="gift-audio-toggle"
+    type="button"
+    class="font-poppins inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium text-[#ffd166] bg-white/10 border border-[#ffd166]/40 hover:bg-white/20 transition cursor-pointer mb-4"
+>
+    <span id="gift-audio-icon">🔊</span>
+    <span id="gift-audio-label">Mute</span>
+</button>
 
             <!-- Framed Birthday Photo with SVG Fallback Artwork -->
             <div class="rounded-2xl p-2 bg-gradient-to-br from-[#ffd166]/55 via-[#ff826c]/45 to-[#00caf9]/55 shadow-[0_14px_34px_rgba(0,0,0,0.45)] mb-4">
@@ -955,143 +964,7 @@
         (function () {
             'use strict';
 
-            /* ------------------------------------------------
-               0. TOGGLEABLE AUDIO / MELODY PLAYER
-            ------------------------------------------------- */
-            const audioToggleBtn = document.getElementById('audio-toggle-btn');
-            const audioIcon = document.getElementById('audio-icon');
-            const audioLabel = document.getElementById('audio-label');
-            const optionalAudio = document.getElementById('optional-audio');
-
-            let audioCtx = null;
-            let isMelodyPlaying = false;
-            let melodyTimer = null;
-            let usingExternalAudio = false;
-
-            // Happy Birthday melody notes (freq in Hz, duration in seconds)
-            const BIRTHDAY_NOTES = [
-                [261.63, 0.34], [261.63, 0.22], [293.66, 0.54], [261.63, 0.54], [349.23, 0.54], [329.63, 0.95],
-                [261.63, 0.34], [261.63, 0.22], [293.66, 0.54], [261.63, 0.54], [392.00, 0.54], [349.23, 0.95],
-                [261.63, 0.34], [261.63, 0.22], [523.25, 0.54], [440.00, 0.54], [349.23, 0.54], [329.63, 0.54], [293.66, 0.85],
-                [466.16, 0.34], [466.16, 0.22], [440.00, 0.54], [349.23, 0.54], [392.00, 0.54], [349.23, 1.1]
-            ];
-
-            function ensureAudioCtx() {
-                if (!audioCtx) {
-                    const Ctx = window.AudioContext || window.webkitAudioContext;
-                    if (Ctx) audioCtx = new Ctx();
-                }
-                if (audioCtx && audioCtx.state === 'suspended') {
-                    audioCtx.resume().catch(() => {});
-                }
-            }
-
-            function playChime() {
-                try {
-                    ensureAudioCtx();
-                    if (!audioCtx) return;
-                    const chimeFreqs = [523.25, 659.25, 783.99, 1046.5];
-                    chimeFreqs.forEach((freq, i) => {
-                        const osc = audioCtx.createOscillator();
-                        const gain = audioCtx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.value = freq;
-                        const t = audioCtx.currentTime + i * 0.075;
-                        gain.gain.setValueAtTime(0.0001, t);
-                        gain.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
-                        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-                        osc.connect(gain);
-                        gain.connect(audioCtx.destination);
-                        osc.start(t);
-                        osc.stop(t + 0.48);
-                    });
-                } catch (_) {}
-            }
-
-            function scheduleMelodyLoop() {
-                if (!isMelodyPlaying || usingExternalAudio) return;
-                ensureAudioCtx();
-                if (!audioCtx) return;
-
-                let cursor = audioCtx.currentTime + 0.06;
-                let totalDur = 0;
-
-                BIRTHDAY_NOTES.forEach(([freq, dur]) => {
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.value = freq;
-                    gain.gain.setValueAtTime(0.0001, cursor);
-                    gain.gain.exponentialRampToValueAtTime(0.065, cursor + 0.03);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, cursor + dur * 0.92);
-                    osc.connect(gain);
-                    gain.connect(audioCtx.destination);
-                    osc.start(cursor);
-                    osc.stop(cursor + dur);
-                    cursor += dur;
-                    totalDur += dur;
-                });
-
-                melodyTimer = setTimeout(scheduleMelodyLoop, totalDur * 1000 + 450);
-            }
-
-            function setMelodyState(shouldPlay) {
-                if (shouldPlay) {
-                    isMelodyPlaying = true;
-                    audioToggleBtn.setAttribute('aria-pressed', 'true');
-                    audioIcon.textContent = '🔊';
-                    audioLabel.textContent = 'Pause Melody';
-
-                    if (optionalAudio && optionalAudio.dataset.available === 'true') {
-                        usingExternalAudio = true;
-                        optionalAudio.play().catch(() => {
-                            usingExternalAudio = false;
-                            scheduleMelodyLoop();
-                        });
-                    } else {
-                        usingExternalAudio = false;
-                        scheduleMelodyLoop();
-                    }
-                } else {
-                    isMelodyPlaying = false;
-                    audioToggleBtn.setAttribute('aria-pressed', 'false');
-                    audioIcon.textContent = '🎵';
-                    audioLabel.textContent = 'Play Melody';
-                    clearTimeout(melodyTimer);
-                    melodyTimer = null;
-                    if (optionalAudio) optionalAudio.pause();
-                }
-            }
-
-            // Detect if optional birthday-song.mp3 exists without breaking Web Audio fallback
-            if (optionalAudio) {
-                optionalAudio.addEventListener('canplaythrough', () => {
-                    optionalAudio.dataset.available = 'true';
-                }, { once: true });
-                optionalAudio.addEventListener('error', () => {
-                    optionalAudio.dataset.available = 'false';
-                }, { once: true });
-            }
-
-            audioToggleBtn.addEventListener('click', () => {
-                setMelodyState(!isMelodyPlaying);
-            });
-
-            // Photo fallback handling
-            const photoImg = document.getElementById('mummy-photo-img');
-            const photoFallback = document.getElementById('mummy-photo-fallback');
-            if (photoImg && photoFallback) {
-                photoFallback.style.display = 'block';
-                photoImg.style.display = 'none';
-                photoImg.addEventListener('load', () => {
-                    photoImg.style.display = 'block';
-                    photoFallback.style.display = 'none';
-                });
-                photoImg.addEventListener('error', () => {
-                    photoImg.style.display = 'none';
-                    photoFallback.style.display = 'block';
-                });
-            }
+           
 
             /* ------------------------------------------------
                1. PASSCODE LOCK SCREEN (9845)
@@ -1270,7 +1143,7 @@
                     } else {
                         cell.classList.add('bday-target');
                         cell.innerHTML = `<span>5</span><span class="text-[11px] leading-none">🎂</span>`;
-                        calCaption.innerHTML = `<span class="text-[#ffd166]">It's Mummy's Birthday! (5 January 2027)</span>`;
+                        calCaption.innerHTML = `<span class="text-[#ffd166]">It's Mummy's Birthday! </span>`;
                         openBtn.classList.remove('hidden');
                         playChime();
                         fireConfetti(140);
@@ -1306,39 +1179,136 @@
             let blownOut = false;
 
             function toggleCake() {
-                blownOut = !blownOut;
-                cakeBtn.classList.toggle('candles-out', blownOut);
-                if (blownOut) {
-                    cakeCaption.textContent = 'Wish made! 🎉';
-                    playChime();
-                    fireConfetti(150);
-                } else {
-                    cakeCaption.textContent = 'Tap to blow candles 🎂';
-                }
-            }
-            cakeBtn.addEventListener('click', toggleCake);
-            cakeBtn.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleCake();
-                }
-            });
+    blownOut = !blownOut;
+    cakeBtn.classList.toggle('candles-out', blownOut);
+    if (blownOut) {
+        cakeCaption.textContent = 'Wish made! 🎉';
+        fireConfetti(150);
+    } else {
+        cakeCaption.textContent = 'Tap to blow candles 🎂';
+    }
+}
+cakeBtn.addEventListener('click', toggleCake);
+cakeBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleCake();
+    }
+});
 
-            const giftBtn = document.getElementById('gift-btn');
-            const modal = document.getElementById('surprise-modal');
-            const closeModalBtn = document.getElementById('close-modal-btn');
-            const okModalBtn = document.getElementById('ok-modal-btn');
+const giftBtn = document.getElementById('gift-btn');
+const modal = document.getElementById('surprise-modal');
+const closeModalBtn = document.getElementById('close-modal-btn');
+const okModalBtn = document.getElementById('ok-modal-btn');
 
-            function openGift() {
-                giftBtn.classList.add('gift-opened');
-                playChime();
-                fireConfetti(90);
-                setTimeout(() => modal.classList.add('open'), 240);
-            }
-            function closeGift() {
-                modal.classList.remove('open');
-                setTimeout(() => giftBtn.classList.remove('gift-opened'), 320);
-            }
+const giftAudio = document.getElementById('gift-audio');
+const audioToggleBtn = document.getElementById('gift-audio-toggle');
+const audioIcon = document.getElementById('gift-audio-icon');
+const audioLabel = document.getElementById('gift-audio-label');
+
+function updateAudioButton() {
+    if (!giftAudio || !audioIcon || !audioLabel) return;
+    if (giftAudio.muted || giftAudio.paused) {
+        audioIcon.textContent = '🔇';
+        audioLabel.textContent = giftAudio.paused ? 'Play' : 'Unmute';
+    } else {
+        audioIcon.textContent = '🔊';
+        audioLabel.textContent = 'Mute';
+    }
+}
+
+function openGift() {
+    giftBtn.classList.add('gift-opened');
+    fireConfetti(90);
+    setTimeout(() => modal.classList.add('open'), 240);
+
+    if (giftAudio) {
+        giftAudio.muted = false;
+        giftAudio.currentTime = 0;
+        giftAudio.play().then(updateAudioButton).catch(updateAudioButton);
+    }
+}
+
+function closeGift() {
+    modal.classList.remove('open');
+    setTimeout(() => giftBtn.classList.remove('gift-opened'), 320);
+
+    if (giftAudio) {
+        giftAudio.pause();
+        giftAudio.currentTime = 0;
+        updateAudioButton();
+    }
+}
+
+giftBtn.addEventListener('click', openGift);
+giftBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openGift();
+    }
+});
+closeModalBtn.addEventListener('click', closeGift);
+okModalBtn.addEventListener('click', closeGift);
+modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeGift();
+});
+
+if (audioToggleBtn && giftAudio) {
+    audioToggleBtn.addEventListener('click', () => {
+        if (giftAudio.paused) {
+            giftAudio.muted = false;
+            giftAudio.play().then(updateAudioButton).catch(updateAudioButton);
+        } else {
+            giftAudio.muted = !giftAudio.muted;
+            updateAudioButton();
+        }
+    });
+}
+
+    if (giftAudio.muted || giftAudio.paused) {
+        audioIcon.textContent = '🔇';
+        audioLabel.textContent = giftAudio.paused ? 'Play' : 'Unmute';
+    } else {
+        audioIcon.textContent = '🔊';
+        audioLabel.textContent = 'Mute';
+    }
+}
+
+function openGift() {
+    giftBtn.classList.add('gift-opened');
+    fireConfetti(90);
+    setTimeout(() => modal.classList.add('open'), 240);
+
+    if (giftAudio) {
+        giftAudio.muted = false;
+        giftAudio.currentTime = 0;
+        giftAudio.play().then(updateAudioButton).catch(updateAudioButton);
+    }
+}
+
+function closeGift() {
+    modal.classList.remove('open');
+    setTimeout(() => giftBtn.classList.remove('gift-opened'), 320);
+
+    if (giftAudio) {
+        giftAudio.pause();
+        giftAudio.currentTime = 0;
+        updateAudioButton();
+    }
+}
+
+if (audioToggleBtn && giftAudio) {
+    audioToggleBtn.addEventListener('click', () => {
+        if (giftAudio.paused) {
+            giftAudio.muted = false;
+            giftAudio.play().then(updateAudioButton).catch(updateAudioButton);
+        } else {
+            giftAudio.muted = !giftAudio.muted;
+            updateAudioButton();
+        }
+    });
+}
+
             giftBtn.addEventListener('click', openGift);
             giftBtn.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
